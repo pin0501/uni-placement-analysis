@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uni 专案前端重構設計提案</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@600;900&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+    <style>
+        :root { --transition-speed: 0.3s; }
+        body.theme-academic {
+            --font-main: 'Noto Sans TC', sans-serif;
+            --font-heading: 'Noto Sans TC', sans-serif;
+            --font-mono: 'IBM Plex Mono', monospace;
+            --c-primary: #0F2C59;   --c-primary-light: #1D4175;
+            --c-accent: #C6A969;    --c-bg: #F8F9FA;
+            --c-surface: #FFFFFF;   --c-text-main: #212529;
+            --c-text-muted: #6C757D;--c-border: #DEE2E6;
+            --radius-sm: 4px;       --radius-md: 6px;
+            --radius-lg: 8px;
+            --shadow-card: 0 2px 4px rgba(0,0,0,0.05);
+            --shadow-hover: 0 8px 16px rgba(15, 44, 89, 0.1);
+        }
+        body.theme-vibrant {
+            --font-main: 'Inter', 'Noto Sans TC', sans-serif;
+            --font-heading: 'Inter', 'Noto Sans TC', sans-serif;
+            --font-mono: 'IBM Plex Mono', monospace;
+            --c-primary: #6366f1;   --c-primary-light: #818cf8;
+            --c-accent: #f59e0b;    --c-bg: #eff6ff;
+            --c-surface: #ffffff;   --c-text-main: #1e293b;
+            --c-text-muted: #64748b;--c-border: #e2e8f0;
+            --radius-sm: 12px;      --radius-md: 20px;
+            --radius-lg: 30px;
+            --shadow-card: 0 4px 6px -1px rgba(99, 102, 241, 0.1), 0 2px 4px -1px rgba(99, 102, 241, 0.06);
+            --shadow-hover: 0 20px 25px -5px rgba(99, 102, 241, 0.15), 0 10px 10px -5px rgba(99, 102, 241, 0.1);
+        }
+        body.theme-minimal {
+            --font-main: 'Noto Sans TC', sans-serif;
+            --font-heading: 'Noto Serif TC', serif;
+            --font-mono: 'IBM Plex Mono', monospace;
+            --c-primary: #1a1a1a;   --c-primary-light: #333333;
+            --c-accent: #e11d48;    --c-bg: #f5f5f0;
+            --c-surface: #ffffff;   --c-text-main: #171717;
+            --c-text-muted: #737373;--c-border: #171717;
+            --radius-sm: 0px;       --radius-md: 0px;
+            --radius-lg: 0px;
+            --shadow-card: 4px 4px 0px rgba(0,0,0,1);
+            --shadow-hover: 6px 6px 0px rgba(225, 29, 72, 1);
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: var(--font-main);
+            background-color: var(--c-bg);
+            color: var(--c-text-main);
+            margin: 0; padding: 0;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+            line-height: 1.6;
+        }
+        .controls {
+            position: fixed;
+            top: 0; left: 0; width: 100%;
+            background: #fff;
+            padding: 1rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            align-items: center;
+            border-bottom: 1px solid #ddd;
+        }
+        .controls span { font-weight: bold; color: #333; }
+        .theme-btn {
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            border: 2px solid #ddd;
+            background: #eee;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            transition: 0.2s;
+        }
+        .theme-btn:hover { background: #ddd; }
+        .theme-btn.active {
+            background: #333;
+            color: #fff;
+            border-color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 100px auto 4rem;
+            padding: 0 2rem;
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 2rem;
+        }
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+        section { margin-bottom: 3rem; }
+        h1, h2, h3 {
+            font-family: var(--font-heading);
+            color: var(--c-primary);
+            margin-top: 0;
+        }
+        h1 { font-size: 2.5rem; line-height: 1.2; }
+        h2 { font-size: 1.8rem; margin-bottom: 1rem; border-bottom: 2px solid var(--c-border); padding-bottom: 0.5rem; display: inline-block;}
+        .card {
+            background: var(--c-surface);
+            border: 1px solid var(--c-border);
+            border-radius: var(--radius-md);
+            padding: 1.5rem;
+            box-shadow: var(--shadow-card);
+            transition: transform var(--transition-speed), box-shadow var(--transition-speed), border-color var(--transition-speed);
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-hover);
+            border-color: var(--c-accent);
+        }
+        body.theme-vibrant .card:hover { border-color: var(--c-primary); }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
+        .uni-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            background: var(--c-primary);
+            color: #fff;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            margin-bottom: 0.5rem;
+        }
+        body.theme-minimal .uni-badge {
+            background: transparent;
+            color: var(--c-primary);
+            border: 1px solid var(--c-primary);
+        }
+        .dept-title { font-size: 1.25rem; font-weight: 700; margin: 0; color: var(--c-text-main); }
+        .uni-name { font-size: 0.9rem; color: var(--c-text-muted); margin-top: 0.25rem; }
+        .score-display { display: flex; gap: 1rem; margin: 1rem 0; }
+        .score-item { flex: 1; background: var(--c-bg); padding: 0.75rem; border-radius: var(--radius-sm); text-align: center; }
+        body.theme-minimal .score-item {
+            background: transparent;
+            border: 1px solid var(--c-border);
+            border-bottom: 4px solid var(--c-border);
+        }
+        .score-label { font-size: 0.8rem; color: var(--c-text-muted); display: block; margin-bottom: 0.25rem; }
+        .score-value { font-family: var(--font-mono); font-size: 1.2rem; font-weight: 700; color: var(--c-primary); }
+        .card-actions { display: flex; gap: 0.5rem; margin-top: 1rem; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.6rem 1.2rem;
+            border-radius: var(--radius-sm);
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .btn-primary { background-color: var(--c-primary); color: #fff; }
+        .btn-primary:hover { background-color: var(--c-primary-light); transform: translateY(-1px); }
+        body.theme-vibrant .btn { border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px; font-size: 0.85rem; font-weight: 700; }
+        body.theme-minimal .btn-primary { background: var(--c-primary); border: 1px solid var(--c-primary); color: #fff; }
+        body.theme-minimal .btn-primary:hover { background: transparent; color: var(--c-primary); box-shadow: 2px 2px 0 var(--c-accent); transform: translate(-1px, -1px); }
+        .btn-outline { background: transparent; border: 1px solid var(--c-border); color: var(--c-text-main); }
+        .btn-outline:hover { border-color: var(--c-primary); color: var(--c-primary); }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;}
+        input[type="text"], select { width: 100%; padding: 0.75rem; border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: var(--c-surface); font-family: var(--font-main); }
+        input[type="text"]:focus, select:focus { outline: none; border-color: var(--c-primary); box-shadow: 0 0 0 3px rgba(0,0,0,0.05); }
+        body.theme-vibrant input[type="text"]:focus { box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }
+        .data-table { width: 100%; border-collapse: collapse; background: var(--c-surface); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-card); }
+        body.theme-minimal .data-table { box-shadow: none; border: 1px solid var(--c-border); }
+        .data-table th, .data-table td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--c-border); }
+        .data-table th { background: var(--c-bg); font-weight: 600; color: var(--c-text-muted); font-size: 0.85rem; text-transform: uppercase; }
+        body.theme-academic .data-table th { background: var(--c-primary); color: #fff; }
+        .data-table tr:last-child td { border-bottom: none; }
+        .tag { display: inline-block; font-size: 0.8rem; padding: 0.2rem 0.5rem; background: var(--c-bg); color: var(--c-text-muted); border-radius: var(--radius-sm); margin-right: 0.5rem; margin-bottom: 0.5rem; }
+        .color-palette { display: flex; gap: 1rem; margin-bottom: 2rem; }
+        .swatch { width: 60px; height: 60px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.3); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        body.theme-minimal .swatch { border-radius: 0; border: 1px solid #000; }
+        .filter-panel { background: var(--c-surface); padding: 1.5rem; border-radius: var(--radius-md); border: 1px solid var(--c-border); margin-bottom: 2rem; }
+        body.theme-vibrant .filter-panel { background: linear-gradient(135deg, var(--c-surface) 0%, var(--c-bg) 100%); border: none; }
+    </style>
+</head>
+<body class="theme-academic">
+    <div class="controls">
+        <span>切換設計主題：</span>
+        <button class="theme-btn active" onclick="setTheme('theme-academic', this)">主題一：學術信賴</button>
+        <button class="theme-btn" onclick="setTheme('theme-vibrant', this)">主題二：活力探索</button>
+        <button class="theme-btn" onclick="setTheme('theme-minimal', this)">主題三：極簡數據</button>
+    </div>
+    <div class="container">
+        <main>
+            <section>
+                <h1>落點分析系統</h1>
+                <p style="color: var(--c-text-muted); font-size: 1.1rem;">
+                    探索你的未來，透過大數據分析找到最適合的大學科系。
+                </p>
+                <div class="color-palette">
+                    <div class="swatch" style="background: var(--c-primary);">主色</div>
+                    <div class="swatch" style="background: var(--c-accent);">強調</div>
+                    <div class="swatch" style="background: var(--c-text-main);">文字</div>
+                    <div class="swatch" style="background: var(--c-bg); color: #333; border: 1px solid #ddd;">背景</div>
+                </div>
+            </section>
+            <section>
+                <h2>篢選時件</h2>
+                <div class="filter-panel">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
+                        <div class="form-group"><label>學群類別</label><select><option>資訊學群</option><option>工程學群</option><option>管理學群</option></select></div>
+                        <div class="form-group"><label>地區</label><select><option>全台</option><option>北部</option><option>中部</option><option>南部</option></select></div>
+                        <div class="form-group"><label>關鍵字搜尋</label><input type="text" placeholder="例如：資工、電機..."></div>
+                    </div>
+                    <div style="text-align: right; margin-top: 1rem;">
+                        <button class="btn btn-outline">清除條件</button>
+                        <button class="btn btn-primary">開始分析</button>
+                    </div>
+                </div>
+            </section>
+            <section>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h2>推薦校系 (3)</h2>
+                    <span style="font-family: var(--font-mono); color: var(--c-accent);">落點機率由高至低</span>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <span class="uni-badge">國立臺灣大學</span>
+                            <h3 class="dept-title">資訊工程學系</h3>
+                            <div class="uni-name">National Taiwan University</div>
+                        </div>
+                        <div style="text-align: right;">
+                            <span style="color: var(--c-accent); font-weight: bold; font-size: 1.5rem;">安全</span>
+                            <div style="font-size: 0.8rem; color: var(--c-text-muted);">錄取機率 > 80%</div>
+                        </div>
+                    </div>
+                    <div class="score-display">
+                        <div class="score-item"><span class="score-label">國文</span><span class="score-value">14</span></div>
+                        <div class="score-item"><span class="score-label">英文</span><span class="score-value">15</span></div>
+                        <div class="score-item"><span class="score-label">數A</span><span class="score-value">15</span></div>
+                        <div class="score-item"><span class="score-label">自然</span><span class="score-value">14</span></div>
+                    </div>
+                    <div style="margin: 1rem 0;">
+                        <span class="tag">#人工智慧</span>
+                        <span class="tag">#軟體工程</span>
+                        <span class="tag">#大數據</span>
+                    </div>
+                    <div class="card-actions">
+                        <button class="btn btn-primary" style="flex: 1;">查看詳細落點</button>
+                        <button class="btn btn-outline">加入收藏</button>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <span class="uni-badge">國立清華大學</span>
+                            <h3 class="dept-title">電機工程學系</h3>
+                            <div class="uni-name">National Tsing Hua University</div>
+                        </div>
+                        <div style="text-align: right;">
+                            <span style="color: var(--c-text-muted); font-weight: bold; font-size: 1.5rem;">嘗試</span>
+                            <div style="font-size: 0.8rem; color: var(--c-text-muted);">錄取機率 40-60%</div>
+                        </div>
+                    </div>
+                    <div class="score-display">
+                        <div class="score-item"><span class="score-label">國文</span><span class="score-value">13</span></div>
+                        <div class="score-item"><span class="score-label">英文</span><span class="score-value">14</span></div>
+                        <div class="score-item"><span class="score-label">數A</span><span class="score-value">15</span></div>
+                        <div class="score-item"><span class="score-label">自然</span><span class="score-value">15</span></div>
+                    </div>
+                    <div class="card-actions">
+                        <button class="btn btn-primary" style="flex: 1;">查看詳細落點</button>
+                        <button class="btn btn-outline">加入收藏</button>
+                    </div>
+                </div>
+            </section>
+            <section>
+                <h2>歷史錄取數據</h2>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>年度</th><th>採計科目</th><th>加權平均</th><th>最低錄取分數</th><th>同分參酣</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>112</td><td>英(1.5) 數A(1.5) 自(1.0)</td><td style="font-family: var(--font-mono);">58.50</td><td style="font-family: var(--font-mono);">245.50</td><td>數A</td></tr>
+                        <tr><td>111</td><td>英(1.5) 數A(1.5) 自(1.0)</td><td style="font-family: var(--font-mono);">57.25</td><td style="font-family: var(--font-mono);">241.00</td><td>英文</td></tr>
+                        <tr><td>110</td><td>英(1.0) 數甲(1.0) 物(1.0)</td><td style="font-family: var(--font-mono);">--</td><td style="font-family: var(--font-mono);">420.30</td><td>物理</td></tr>
+                    </tbody>
+                </table>
+            </section>
+        </main>
+        <aside>
+            <div class="card">
+                <h3 style="font-size: 1.2rem; margin-bottom: 1rem;">我的成績單</h3>
+                <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    <div style="display: flex; justify-content: space-between;"><span>國文</span><span style="font-family: var(--font-mono); font-weight: bold;">13</span></div>
+                    <div style="display: flex; justify-content: space-between;"><span>英文</span><span style="font-family: var(--font-mono); font-weight: bold;">14</span></div>
+                    <div style="display: flex; justify-content: space-between;"><span>數学A</span><span style="font-family: var(--font-mono); font-weight: bold;">12</span></div>
+                    <div style="display: flex; justify-content: space-between;"><span>數学B</span><span style="font-family: var(--font-mono); font-weight: bold;">14</span></div>
+                    <hr style="border: 0; border-top: 1px solid var(--c-border); width: 100%; margin: 0.5rem 0;">
+                    <button class="btn btn-outline" style="width: 100%;">修改成績</button>
+                </div>
+            </div>
+            <div class="card">
+                <h3 style="font-size: 1.2rem; margin-bottom: 1rem;">分析詳明</h3>
+                <p style="font-size: 0.9rem; color: var(--c-text-muted);">
+                    落點分析結果僅供參考，實際錄取標準請依據當年度簡章與考生整體表現而定。建議多方參考，不要僅依賴單一數據來源。
+                </p>
+            </div>
+        </aside>
+    </div>
+    <script>
+        function setTheme(themeName, btn) {
+            document.body.className = themeName;
+            document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+    </script>
+</body>
+</html>
